@@ -88,6 +88,13 @@ export const ROUTES: RouteInfo[] = [
         permission: 'isMember',
       },
       {
+        path: 'tool/wishlist',
+        title: 'Đồ muốn mua',
+        icon: 'shopping_cart',
+        class: '',
+        permission: 'isGrandAdmin',
+      },
+      {
         path: 'tool/guest-message',
         title: 'List Guest Message',
         icon: 'list',

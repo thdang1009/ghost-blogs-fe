@@ -10,8 +10,15 @@ import { VibeCodingComponent } from './vibe-coding/vibe-coding.component';
 import { LearningRoadmapComponent } from './learning-roadmap/learning-roadmap.component';
 import { ReadingListComponent } from './reading-list/reading-list.component';
 import { LifeComponent } from './life/life.component';
+import { WishlistComponent } from './wishlist/wishlist.component';
 
 const routes: Routes = [
+  {
+    path: 'wishlist',
+    title: `Đồ muốn mua`,
+    component: WishlistComponent,
+    canActivate: [grandAdminGuard],
+  },
   {
     path: 'learning-roadmap',
     title: `Learning Roadmap`,

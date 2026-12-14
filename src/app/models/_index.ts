@@ -21,3 +21,4 @@ export * from './journal';
 export * from './learning-roadmap';
 export * from './mood-item';
 export * from './mood-type';
+export * from './wishlist';

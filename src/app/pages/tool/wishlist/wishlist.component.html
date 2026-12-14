@@ -1,0 +1,538 @@
+<div class="main-content wl-page">
+  <div class="wl">
+    <header class="wl-head">
+      <h4>Đồ muốn mua</h4>
+      <p class="wl-sub">
+        @if (totals().count) {
+          {{ totals().count }} món
+          @if (totals().estimate) {
+            · ước tính ~{{ formatVndShort(totals().estimate) }}
+          }
+          @if (totals().unpriced) {
+            <span class="wl-muted">
+              ({{ totals().unpriced }} món chưa có giá)
+            </span>
+          }
+        } @else if (!loading()) {
+          Nhắc món gì nhiều nhất thì mua trước.
+        }
+      </p>
+    </header>
+
+    @if (rooms().length) {
+      <div class="wl-rooms" role="group" aria-label="Lọc theo phòng">
+        <button
+          type="button"
+          class="wl-chip"
+          [class.on]="!room()"
+          (click)="room.set('')"
+        >
+          Tất cả · {{ items().length }}
+        </button>
+        @for (r of rooms(); track r.key) {
+          <button
+            type="button"
+            class="wl-chip"
+            [class.on]="room() === r.key"
+            (click)="selectRoom(r.key)"
+          >
+            {{ r.label }} · {{ r.count }}
+          </button>
+        }
+      </div>
+    }
+
+    @if (loading() && !items().length) {
+      <p class="wl-state">Đang tải…</p>
+    } @else if (loadError()) {
+      <div class="wl-state error">
+        Không tải được danh sách.
+        <button type="button" class="wl-btn" (click)="load()">Thử lại</button>
+      </div>
+    } @else if (!items().length) {
+      <div class="wl-empty">
+        <mat-icon>shopping_cart</mat-icon>
+        <p>Chưa có món nào.</p>
+        <p class="wl-muted">
+          Bấm <strong>+</strong> để thêm. Mỗi lần ai đó nhắc lại món đó, bấm
+          <strong>+1</strong>.
+        </p>
+      </div>
+    }
+
+    <ol class="wl-list">
+      @for (item of visible(); track item._id) {
+        <li
+          class="wl-card"
+          [style.view-transition-name]="'wl-' + item._id"
+          [class.top]="rank().get(item._id) === 1"
+          [class.flash]="flashId() === item._id"
+          [class.stale]="isStale(item)"
+        >
+          <div class="wl-main">
+            <div class="wl-title">
+              <span class="wl-rank">#{{ rank().get(item._id) }}</span>
+              @if (moved()[item._id]; as up) {
+                <span class="wl-moved" aria-live="polite">↑{{ up }}</span>
+              }
+              <span class="wl-name">{{ item.name }}</span>
+            </div>
+
+            @if (item.price !== null || item.room || item.link) {
+              <div class="wl-meta">
+                @if (item.price !== null) {
+                  <span class="wl-price">{{ formatVndShort(item.price) }}</span>
+                }
+                @if (item.room) {
+                  <span class="wl-room">{{ item.room }}</span>
+                }
+                @if (item.link) {
+                  <a
+                    class="wl-link"
+                    [href]="item.link"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <mat-icon>open_in_new</mat-icon>{{ linkHost(item.link) }}
+                  </a>
+                }
+              </div>
+            }
+
+            @if (item.note) {
+              <p class="wl-note">{{ item.note }}</p>
+            }
+
+            <div class="wl-who">
+              @for (m of item.mentions; track m.user) {
+                <span [class.me]="m.me">{{ m.name }} {{ m.count }}</span>
+              }
+              <span class="wl-ago"
+                >· nhắc {{ timeAgo(item.lastMentionedAt) }}</span
+              >
+            </div>
+          </div>
+
+          <div class="wl-side">
+            <button
+              type="button"
+              class="wl-bump"
+              [class.pending]="pending()[item._id] || inflight()[item._id]"
+              (click)="tap(item)"
+              [attr.aria-label]="'+1 cho ' + item.name"
+            >
+              <span class="wl-count">{{ displayCount(item) }}</span>
+              <span class="wl-plus">+1</span>
+              @if (pending()[item._id]; as n) {
+                <span class="wl-pending">+{{ n }}</span>
+              }
+            </button>
+            <button
+              type="button"
+              class="wl-more"
+              (click)="openActions(item)"
+              [attr.aria-label]="'Thao tác với ' + item.name"
+            >
+              <mat-icon>more_horiz</mat-icon>
+            </button>
+          </div>
+        </li>
+      }
+    </ol>
+
+    <!-- Lịch sử: đã mua / đã bỏ -->
+    <section class="wl-history">
+      <button
+        type="button"
+        class="wl-history-toggle"
+        (click)="toggleHistory('BOUGHT')"
+        [attr.aria-expanded]="historyOpen().BOUGHT"
+      >
+        <mat-icon>{{
+          historyOpen().BOUGHT ? 'expand_less' : 'expand_more'
+        }}</mat-icon>
+        Đã mua
+        @if (summary(); as s) {
+          · {{ s.bought }} món
+          @if (s.spent) {
+            · đã chi {{ formatVndShort(s.spent) }}
+          }
+        }
+      </button>
+      @if (historyOpen().BOUGHT) {
+        @if (bought(); as rows) {
+          <ul class="wl-hist-list">
+            @for (item of rows; track item._id) {
+              <li>
+                <div class="wl-hist-main">
+                  <span class="wl-name">{{ item.name }}</span>
+                  <span class="wl-muted">
+                    {{ formatLongDay(item.boughtAt) }}
+                    @if (item.actualPrice !== null) {
+                      · {{ formatVndShort(item.actualPrice) }}
+                    } @else if (item.price !== null) {
+                      · ~{{ formatVndShort(item.price) }}
+                    }
+                    · {{ item.mentionCount }} lần nhắc
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  class="wl-icon-btn"
+                  (click)="restore(item)"
+                  aria-label="Đưa lại danh sách"
+                  title="Đưa lại danh sách"
+                >
+                  <mat-icon>undo</mat-icon>
+                </button>
+                <button
+                  type="button"
+                  class="wl-icon-btn"
+                  (click)="remove(item)"
+                  aria-label="Xoá hẳn"
+                  title="Xoá hẳn"
+                >
+                  <mat-icon>delete_outline</mat-icon>
+                </button>
+              </li>
+            } @empty {
+              <li class="wl-muted">Chưa mua món nào.</li>
+            }
+          </ul>
+        } @else {
+          <p class="wl-state">Đang tải…</p>
+        }
+      }
+
+      <button
+        type="button"
+        class="wl-history-toggle"
+        (click)="toggleHistory('DROPPED')"
+        [attr.aria-expanded]="historyOpen().DROPPED"
+      >
+        <mat-icon>{{
+          historyOpen().DROPPED ? 'expand_less' : 'expand_more'
+        }}</mat-icon>
+        Không mua nữa
+        @if (summary(); as s) {
+          · {{ s.dropped }} món
+        }
+      </button>
+      @if (historyOpen().DROPPED) {
+        @if (dropped(); as rows) {
+          <ul class="wl-hist-list">
+            @for (item of rows; track item._id) {
+              <li>
+                <div class="wl-hist-main">
+                  <span class="wl-name">{{ item.name }}</span>
+                  <span class="wl-muted">
+                    {{ item.mentionCount }} lần nhắc
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  class="wl-icon-btn"
+                  (click)="restore(item)"
+                  aria-label="Khôi phục"
+                  title="Khôi phục"
+                >
+                  <mat-icon>undo</mat-icon>
+                </button>
+                <button
+                  type="button"
+                  class="wl-icon-btn"
+                  (click)="remove(item)"
+                  aria-label="Xoá hẳn"
+                  title="Xoá hẳn"
+                >
+                  <mat-icon>delete_outline</mat-icon>
+                </button>
+              </li>
+            } @empty {
+              <li class="wl-muted">Không có món nào.</li>
+            }
+          </ul>
+        } @else {
+          <p class="wl-state">Đang tải…</p>
+        }
+      }
+    </section>
+  </div>
+
+  <button
+    type="button"
+    class="wl-fab"
+    (click)="openForm()"
+    aria-label="Thêm món"
+  >
+    <mat-icon>add</mat-icon>
+  </button>
+
+  @if (toast(); as t) {
+    <div class="wl-toast" role="status">
+      <span class="wl-toast-text">+{{ t.delta }} cho “{{ t.name }}”</span>
+      <button type="button" (click)="undo()">Hoàn tác</button>
+    </div>
+  }
+
+  <!-- Sheet trượt từ đáy -->
+  @if (sheet() !== 'none') {
+    <div class="ws-backdrop" (click)="closeSheet()"></div>
+  }
+  <div
+    class="ws"
+    [class.is-open]="sheet() !== 'none'"
+    role="dialog"
+    [attr.aria-hidden]="sheet() === 'none'"
+  >
+    @switch (sheet()) {
+      @case ('form') {
+        <form class="ws-body" (ngSubmit)="save()">
+          <div class="ws-head">
+            <h5>{{ editingId ? 'Sửa món' : 'Thêm món muốn mua' }}</h5>
+            <button
+              type="button"
+              class="ws-close"
+              (click)="closeSheet()"
+              aria-label="Đóng"
+            >
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
+
+          <label class="ws-field">
+            <span class="ws-label">Tên món *</span>
+            <input
+              type="text"
+              name="name"
+              maxlength="200"
+              autocomplete="off"
+              placeholder="VD: Máy lọc nước"
+              [(ngModel)]="form.name"
+              (ngModelChange)="onNameChange($event)"
+              required
+            />
+          </label>
+
+          @if (duplicate(); as dup) {
+            <div class="ws-dup">
+              <p>Hình như có rồi:</p>
+              <ul>
+                @for (m of dup.matches; track m._id) {
+                  <li>
+                    <span class="wl-name">{{ m.name }}</span>
+                    <span class="wl-muted">
+                      @if (m.status === 'BOUGHT') {
+                        · đã mua {{ formatLongDay(m.boughtAt) }}
+                      } @else {
+                        · {{ statusLabel(m.status) }} · {{ m.mentionCount }} lần
+                      }
+                    </span>
+                    @if (!editingId && m.status === 'ACTIVE') {
+                      <button
+                        type="button"
+                        class="wl-btn primary small"
+                        (click)="bumpExisting(m)"
+                      >
+                        +1 món này
+                      </button>
+                    }
+                    @if (!editingId && m.status === 'DROPPED') {
+                      <button
+                        type="button"
+                        class="wl-btn small"
+                        (click)="reviveDropped(m)"
+                      >
+                        Khôi phục +1
+                      </button>
+                    }
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+
+          <label class="ws-field">
+            <span class="ws-label">Giá ước tính</span>
+            <input
+              type="text"
+              name="price"
+              inputmode="decimal"
+              autocomplete="off"
+              placeholder="VD: 1tr5, 500k, 2.300.000"
+              [(ngModel)]="form.price"
+            />
+            @if (priceInvalid) {
+              <span class="ws-hint error">Chưa đọc được giá này.</span>
+            } @else if (parsedPrice !== null) {
+              <span class="ws-hint">= {{ formatVndFull(parsedPrice) }}</span>
+            }
+          </label>
+
+          <label class="ws-field">
+            <span class="ws-label">Link</span>
+            <input
+              type="url"
+              name="link"
+              inputmode="url"
+              autocomplete="off"
+              placeholder="Dán link Shopee, Lazada…"
+              [(ngModel)]="form.link"
+            />
+          </label>
+
+          <div class="ws-field">
+            <span class="ws-label">Phòng</span>
+            <div class="ws-chips">
+              @for (r of roomOptions(); track r) {
+                <button
+                  type="button"
+                  [class.on]="form.room === r"
+                  (click)="pickRoom(r)"
+                >
+                  {{ r }}
+                </button>
+              }
+            </div>
+            <input
+              type="text"
+              name="room"
+              maxlength="40"
+              autocomplete="off"
+              placeholder="…hoặc gõ tên khác"
+              [(ngModel)]="form.room"
+            />
+          </div>
+
+          <label class="ws-field">
+            <span class="ws-label">Ghi chú</span>
+            <textarea
+              name="note"
+              rows="2"
+              maxlength="2000"
+              placeholder="Màu, kích thước, chỗ đặt…"
+              [(ngModel)]="form.note"
+            ></textarea>
+          </label>
+
+          <div class="ws-actions">
+            <button type="button" class="wl-btn" (click)="closeSheet()">
+              Huỷ
+            </button>
+            <button
+              type="submit"
+              class="wl-btn primary"
+              [disabled]="busy() || !form.name.trim()"
+            >
+              {{ editingId ? 'Lưu' : 'Thêm' }}
+            </button>
+          </div>
+        </form>
+      }
+
+      @case ('actions') {
+        @if (sheetItem(); as item) {
+          <div class="ws-body">
+            <div class="ws-head">
+              <div>
+                <h5>{{ item.name }}</h5>
+                <p>
+                  {{ item.mentionCount }} lần nhắc · của bạn
+                  {{ item.mine }}
+                </p>
+              </div>
+              <button
+                type="button"
+                class="ws-close"
+                (click)="closeSheet()"
+                aria-label="Đóng"
+              >
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
+            <div class="ws-menu">
+              <button type="button" (click)="openBuy(item)">
+                <mat-icon>check_circle</mat-icon> Đã mua
+              </button>
+              <button type="button" (click)="openForm(item)">
+                <mat-icon>edit</mat-icon> Sửa
+              </button>
+              <button
+                type="button"
+                (click)="minusOne(item)"
+                [disabled]="!canMinus(item)"
+              >
+                <mat-icon>exposure_neg_1</mat-icon> Bớt 1 lần nhắc của tôi
+              </button>
+              <button type="button" (click)="drop(item)">
+                <mat-icon>block</mat-icon> Không mua nữa
+              </button>
+              <button type="button" class="danger" (click)="remove(item)">
+                <mat-icon>delete_outline</mat-icon> Xoá hẳn (nhập nhầm)
+              </button>
+            </div>
+          </div>
+        }
+      }
+
+      @case ('buy') {
+        @if (sheetItem(); as item) {
+          <form class="ws-body" (ngSubmit)="confirmBuy()">
+            <div class="ws-head">
+              <div>
+                <h5>Đã mua “{{ item.name }}”</h5>
+                <p>Ghi lại để biết đã chi bao nhiêu — bỏ trống cũng được.</p>
+              </div>
+              <button
+                type="button"
+                class="ws-close"
+                (click)="closeSheet()"
+                aria-label="Đóng"
+              >
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
+
+            <label class="ws-field">
+              <span class="ws-label">Giá thật</span>
+              <input
+                type="text"
+                name="actualPrice"
+                inputmode="decimal"
+                autocomplete="off"
+                placeholder="VD: 1tr2"
+                [(ngModel)]="buyPrice"
+              />
+              @if (buyPriceInvalid) {
+                <span class="ws-hint error">Chưa đọc được giá này.</span>
+              } @else if (parsedBuyPrice !== null) {
+                <span class="ws-hint"
+                  >= {{ formatVndFull(parsedBuyPrice) }}</span
+                >
+              }
+            </label>
+
+            <label class="ws-field">
+              <span class="ws-label">Ngày mua</span>
+              <input
+                type="date"
+                name="boughtDate"
+                [max]="today"
+                [(ngModel)]="buyDate"
+              />
+            </label>
+
+            <div class="ws-actions">
+              <button type="button" class="wl-btn" (click)="closeSheet()">
+                Huỷ
+              </button>
+              <button type="submit" class="wl-btn primary" [disabled]="busy()">
+                Đã mua 🎉
+              </button>
+            </div>
+          </form>
+        }
+      }
+    }
+  </div>
+</div>
