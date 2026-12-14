@@ -89,7 +89,8 @@ describe('PeopleTabComponent', () => {
     const body = text(fixture.nativeElement);
     expect(body).toContain('Có hẹn (1)');
     expect(body).toContain('Chưa có hẹn (1)');
-    expect(body).toContain('Gặp 60 ngày trước');
+    // people-format.util: từ 60 ngày trở lên thì nói theo tháng.
+    expect(body).toContain('Gặp 2 tháng trước');
   });
 
   it('danh sách KHÔNG hiển thị số lần gặp còn lại', () => {
