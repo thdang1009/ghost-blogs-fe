@@ -236,7 +236,15 @@ describe('ReadingListComponent', () => {
 
     it('form sửa sách có ô bookmark', () => {
       const fixture = renderWith([book('DDIA')]);
-      fixture.componentInstance.startEdit(book('DDIA') as ReadingBook);
+      // OnPush: gọi startEdit() thẳng không đánh dấu view bẩn — bấm nút Edit
+      // như người dùng thật.
+      const edit = Array.from(
+        fixture.nativeElement.querySelectorAll(
+          'button'
+        ) as NodeListOf<HTMLButtonElement>
+      ).find(b => b.textContent?.trim() === 'Edit');
+      expect(edit).toBeTruthy();
+      edit!.click();
       fixture.detectChanges();
       expect(
         fixture.nativeElement.querySelector('input[aria-label="Bookmark"]')
